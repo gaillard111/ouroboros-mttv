@@ -40,6 +40,7 @@ class MTTVEvaluator:
         auto_approve_threshold: float = 0.85,
         human_review_threshold: float = 0.65,
         reject_threshold: float = 0.50,
+        plancher_viabilite: float = 0.20,
         device: Optional[str] = None,
     ):
         """
@@ -50,7 +51,10 @@ class MTTVEvaluator:
             model_name: Nom du modèle sentence-transformers à utiliser
             auto_approve_threshold: Seuil d'approbation automatique (≥)
             human_review_threshold: Seuil de révision humaine (≥)
-            reject_threshold: Seuil de rejet (<)
+            reject_threshold: Seuil de rejet (<) — déclaratif, non lu par la décision
+            plancher_viabilite: Similarité absolue minimale avec un critère de viabilité.
+                En dessous, le rapport V/(V+R) ne compte pas : deux similarités
+                minuscules peuvent donner un rapport élevé (bruit). Rejet discrétionnaire.
             device: Périphérique pour le modèle ('cpu', 'cuda', None=auto)
         """
         self.anchors_path = anchors_path
@@ -58,6 +62,7 @@ class MTTVEvaluator:
         self.auto_approve_threshold = auto_approve_threshold
         self.human_review_threshold = human_review_threshold
         self.reject_threshold = reject_threshold
+        self.plancher_viabilite = plancher_viabilite
 
         # Charger les critères
         criteria_path = os.path.join(anchors_path, "viability_criteria.json")
@@ -85,7 +90,8 @@ class MTTVEvaluator:
             f"MTTV Evaluator initialized | "
             f"viability: {len(self.criteria['criteria_viability'])} criteria | "
             f"rejection: {len(self.criteria['rejection_criteria'])} criteria | "
-            f"thresholds: auto≥{auto_approve_threshold} review≥{human_review_threshold} reject<{reject_threshold}"
+            f"thresholds: auto≥{auto_approve_threshold} review≥{human_review_threshold} reject<{reject_threshold} | "
+            f"plancher de viabilité: {plancher_viabilite}"
         )
 
     def _embed_criteria(self):
@@ -139,6 +145,8 @@ class MTTVEvaluator:
                 - decision: 'auto_approve' | 'human_review' | 'rejected'
                 - max_viability: Similarité max avec critères de viabilité
                 - max_rejection: Similarité max avec critères de rejet
+                - plancher_viabilite: Seuil absolu appliqué à max_viability
+                - plancher_atteint: Faux si max_viability < plancher (rejet forcé)
                 - viability_details: Scores détaillés par critère de viabilité
                 - rejection_details: Scores détaillés par critère de rejet
                 - prompt_anchor_response: Résultat optionnel du Prompt-Ancre
@@ -169,8 +177,16 @@ class MTTVEvaluator:
         # Pondéré : si rejet est fort, le score chute
         score = max_viability / (max_viability + max_rejection + 1e-8)
 
+        # Plancher absolu : le rapport ne suffit pas. Deux similarités minuscules
+        # (bruit) peuvent donner un rapport élevé : 0.05 / (0.05 + 0.02) = 0.71.
+        # En dessous du plancher, la décision est un rejet, quel que soit le rapport.
+        plancher_atteint = max_viability >= self.plancher_viabilite
+
         # Décision
-        if score >= self.auto_approve_threshold:
+        if not plancher_atteint:
+            decision = "rejected"
+            approved = False
+        elif score >= self.auto_approve_threshold:
             decision = "auto_approve"
             approved = True
         elif score >= self.human_review_threshold:
@@ -206,6 +222,8 @@ class MTTVEvaluator:
             "decision": decision,
             "max_viability": max_viability,
             "max_rejection": max_rejection,
+            "plancher_viabilite": float(self.plancher_viabilite),
+            "plancher_atteint": bool(plancher_atteint),
             "best_viability_criterion": best_viability_criterion,
             "best_rejection_criterion": best_rejection_criterion,
             "viability_details": viability_details,

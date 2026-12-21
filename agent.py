@@ -429,7 +429,7 @@ class OuroborosMTTV:
                     logger.warning(
                         "LLM client not available. "
                         "Check .env configuration. "
-                        "Falling back to placeholder responses."
+                        "Aucune proposition ne sera generee (pas de reponse de repli)."
                     )
             except Exception as e:
                 self.llm_client = None
@@ -499,6 +499,20 @@ class OuroborosMTTV:
 
         proposed_change = self.generate_code_change()
 
+        # Sans proposition, il n'y a rien a evaluer et rien a appliquer.
+        # Un texte de repli ("def example_improvement(): pass") ne doit jamais
+        # entrer dans l'evaluateur : un score sur du texte factice n'a pas de sens.
+        if not proposed_change or not proposed_change.strip():
+            logger.error(
+                "Aucune proposition generee (LLM indisponible ou sortie vide) : "
+                "ni evaluation MTTV, ni application."
+            )
+            return {
+                "status": "llm_unavailable",
+                "reason": "Aucune proposition generee — ni evaluation ni application",
+                "evaluated": False,
+            }
+
         if MTTV_AVAILABLE and self.evaluator is not None:
             return self._mttv_evolution_cycle(proposed_change)
         else:
@@ -518,6 +532,18 @@ class OuroborosMTTV:
 
         while self.retry_count < self.max_retries:
             logger.info(f"MTTV evaluation attempt {self.retry_count + 1}/{self.max_retries}")
+
+            # ── Étape 0 : une proposition vide n'est pas évaluable ────
+            if not proposed_change or not proposed_change.strip():
+                logger.error(
+                    "Aucune proposition a evaluer (texte vide ou LLM indisponible) : "
+                    "l'evaluateur MTTV n'est pas appele, aucun score n'est enregistre."
+                )
+                return {
+                    "status": "llm_unavailable",
+                    "reason": "Proposition vide — evaluation MTTV non appelee, aucun score enregistre",
+                    "evaluated": False,
+                }
 
             # ── Étape 1 : Évaluation MTTV ──────────────────────────────
             evaluation = self.evaluator.evaluate(proposed_change)
@@ -598,9 +624,9 @@ class OuroborosMTTV:
 
         if not self.llm_available:
             logger.warning(
-                "LLM not available. Using placeholder response."
+                "LLM not available. No proposal generated (no placeholder)."
             )
-            return "def example_improvement():\n    pass"
+            return ""
 
         try:
             # Utiliser la méthode generate_code_change du LLMClient
@@ -617,7 +643,7 @@ class OuroborosMTTV:
                 return self.llm_client.query(prompt)
         except Exception as e:
             logger.error(f"LLM code generation failed: {e}")
-            return "def fallback_improvement():\n    pass"
+            return ""
 
     def regenerate(
         self, previous_change: str, previous_evaluation: Dict
@@ -640,12 +666,9 @@ class OuroborosMTTV:
 
         if not self.llm_available:
             logger.warning(
-                "LLM not available. Using placeholder regeneration."
+                "LLM not available. No regeneration (no placeholder)."
             )
-            return (
-                f"def regenerated_improvement_v{self.retry_count}():\n"
-                f"    pass"
-            )
+            return ""
 
         # Construire le feedback à partir de l'évaluation
         rejection_reason = previous_evaluation.get(
@@ -683,10 +706,7 @@ class OuroborosMTTV:
                 return self.llm_client.query(prompt)
         except Exception as e:
             logger.error(f"LLM regeneration failed: {e}")
-            return (
-                f"def fallback_regeneration_v{self.retry_count}():\n"
-                f"    pass"
-            )
+            return ""
 
     def llm_query(self, prompt: str) -> str:
         """
