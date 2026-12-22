@@ -31,12 +31,25 @@ except ImportError:
     pass  # python-dotenv non installé, utiliser les variables d'env système
 
 # ── MTTV Integration ──────────────────────────────────────────────────────
+# Le dossier suivi par git s'appelle `mttv-resources` (tiret) : un tiret n'est pas un
+# identifiant Python, donc `from mttv_resources...` echoue sur un clone propre et
+# l'agent tournait alors SANS filtre MTTV (`MTTV=no`) sans le dire plus que ca.
+# On garde le nom historique, puis on retombe sur le chemin, comme pour les ancres.
 try:
     from mttv_resources.scripts.mttv_evaluator import MTTVEvaluator
     MTTV_AVAILABLE = True
 except ImportError:
-    MTTV_AVAILABLE = False
-    logging.warning("MTTV Evaluator not available. Running without MTTV constraints.")
+    try:
+        import sys as _sys
+        _scripts = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                "mttv-resources", "scripts")
+        if _scripts not in _sys.path:
+            _sys.path.insert(0, _scripts)
+        from mttv_evaluator import MTTVEvaluator
+        MTTV_AVAILABLE = True
+    except ImportError:
+        MTTV_AVAILABLE = False
+        logging.warning("MTTV Evaluator not available. Running without MTTV constraints.")
 
 # ── Configuration ─────────────────────────────────────────────────────────
 
