@@ -325,6 +325,11 @@ class MTTVEvaluator:
 # ---------------------------------------------------------------------------
 if __name__ == "__main__":
     import sys
+    import io
+
+    # Forcer UTF-8 sur Windows
+    if sys.stdout.encoding and sys.stdout.encoding.upper() not in ('UTF-8', 'UTF8'):
+        sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
 
     logging.basicConfig(level=logging.INFO)
 

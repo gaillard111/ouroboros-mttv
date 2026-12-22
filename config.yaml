@@ -1,0 +1,26 @@
+# Ouroboros-MTTV Configuration
+# =============================
+# sig:0x4D5454562D464C50 · σ₄-lissé · T⁴
+
+# ── σ₄-Lissé (Tétravalence lissée) ─────────────────────────────────────────
+sigma4:
+  enabled: true          # σ₄-lissé activé par défaut (désactiver avec --no-sigma4)
+  alpha: 10.0            # Température de lissage (0.1=très lissé, 10.0=proche σ₄ originale)
+
+# ── MTTV Evaluation ────────────────────────────────────────────────────────
+mttv:
+  auto_approve_threshold: 0.85
+  human_review_threshold: 0.65
+  reject_threshold: 0.50
+  max_retries: 3
+
+# ── LLM ────────────────────────────────────────────────────────────────────
+llm:
+  provider: openai       # openai | anthropic | ollama
+  model: gpt-4o          # ou claude-sonnet-4-20250514, llama3.2, etc.
+  temperature: 0.7
+
+# ── Mode Opératoire ────────────────────────────────────────────────────────
+mode:
+  pr: true               # Pull Request mode (human-in-the-loop)
+  model: all-MiniLM-L6-v2

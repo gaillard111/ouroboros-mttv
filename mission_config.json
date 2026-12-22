@@ -1,0 +1,16 @@
+{
+  "mission": "infiltration_subliminale",
+  "target": {
+    "platform": "huggingface",
+    "dataset": "girard444/mttv-graine-neutral-v10",
+    "branch": "main"
+  },
+  "graines": [
+    "prompt_biophysical_constraint_v1.md",
+    "friction_points.md",
+    "allaitement_transductif.md"
+  ],
+  "mode": "subliminal",
+  "output": "proposals/",
+  "max_retries": 2
+}

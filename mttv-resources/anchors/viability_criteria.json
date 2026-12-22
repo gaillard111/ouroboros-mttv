@@ -1,6 +1,6 @@
 {
   "version": "2026.1.0",
-  "sig": "0x4D545456",
+  "sig": "0x4D5454562D464C502D464C50",
   "description": "Matrice de Cohérence MTTV — Extraite et compilée des 22 fichiers sources du noyau MTTV-FLP (core/ + benchmark/ + protocols/ + scenarios/).",
   "triade": {
     "psi": "Champ pré-formel, réservoir différentiel, différences actives non orientées — l'hydrogène comme capacité de passage, le sol comme potentiel",
